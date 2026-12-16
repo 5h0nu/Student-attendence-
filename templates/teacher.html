@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Teacher Section · AttendIQ{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">AQ</div>
+    <div>
+      <div class="brand-name">AttendIQ</div>
+      <div class="brand-sub">Teacher Command Center</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <button type="button" class="btn btn-sm" id="btn-theme-toggle">Theme</button>
+    <button type="button" class="btn btn-sm" id="btn-open-storage-modal">DB Storage</button>
+    <button type="button" class="btn btn-sm" id="btn-open-class-modal">+ Class / Section</button>
+    <button type="button" class="btn btn-sm" id="btn-open-student-modal">+ Enroll USN</button>
+    <button type="button" class="btn btn-sm" id="btn-export-csv">Export CSV</button>
+    <button type="button" class="btn btn-sm" id="btn-open-profile-modal">Profile</button>
+    <button type="button" class="user-pill" id="btn-user-pill-profile" style="cursor:pointer;" title="View Profile Details">
+      <span class="role-tag font-mono">{{ user.usn }}</span>
+      <strong>{{ user.full_name }}</strong>
+    </button>
+    <a class="btn btn-sm" href="{{ url_for('logout_page') }}">Sign Out</a>
+  </div>
+</header>
+
+<main class="workspace">
+  <section>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Day Rate</div>
+        <div class="kpi-value" id="kpi-rate">—</div>
+        <div class="kpi-note" id="kpi-marked">Marked today</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Present</div>
+        <div class="kpi-value" style="color: var(--present);" id="kpi-present">—</div>
+        <div class="kpi-note">Includes late &amp; excused</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Absent</div>
+        <div class="kpi-value" style="color: var(--absent);" id="kpi-absent">—</div>
+        <div class="kpi-note">For selected date</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Below 75%</div>
+        <div class="kpi-value" style="color: var(--late);" id="kpi-risk">—</div>
+        <div class="kpi-note">Section watchlist</div>
+      </div>
+    </div>
+
+    <div class="view-tabs" role="tablist">
+      <button type="button" class="view-tab active" data-t-view="ledger">Attendance Ledger</button>
+      <button type="button" class="view-tab" data-t-view="analytics">Analytics &amp; Trends</button>
+      <button type="button" class="view-tab" data-t-view="leaves">
+        Leave Inbox <span class="count-badge" id="leave-pending-badge" style="display:none;">0</span>
+      </button>
+    </div>
+
+    <!-- View 1: Attendance Ledger -->
+    <div class="panel" id="t-view-ledger">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title" id="ledger-heading">Class &amp; Section Attendance Ledger</h2>
+          <p class="panel-sub" id="ledger-sub">Click any student name to inspect their full attendance history.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-sm" id="btn-mark-all-present">Mark All Present</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-save-all">Save All Changes</button>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="control-field">
+          <label for="teacher-class-select">Class</label>
+          <select class="select" id="teacher-class-select"></select>
+        </div>
+
+        <div class="control-field" style="flex: 1; min-width: 160px;">
+          <label>Section</label>
+          <div class="section-pills" id="teacher-section-pills"></div>
+        </div>
+
+        <div class="control-field" style="min-width: 190px;">
+          <label for="teacher-subject-select">Subject</label>
+          <select class="select" id="teacher-subject-select"></select>
+        </div>
+
+        <div class="control-field">
+          <label for="teacher-date">Date</label>
+          <input class="input font-mono" type="date" id="teacher-date" value="{{ today }}" />
+        </div>
+
+        <div class="control-field" style="min-width: 130px;">
+          <label for="teacher-status-filter">Status Filter</label>
+          <select class="select" id="teacher-status-filter">
+            <option value="all">All Statuses</option>
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+            <option value="late">Late</option>
+            <option value="excused">Excused</option>
+            <option value="unmarked">Unmarked</option>
+          </select>
+        </div>
+
+        <div class="control-field" style="min-width: 170px;">
+          <label for="teacher-search">Search USN / Name</label>
+          <input class="input" type="search" id="teacher-search" placeholder="1MS24CS001 or name..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>USN</th>
+              <th>Student</th>
+              <th>Subject / Overall %</th>
+              <th>Mark Status</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="teacher-roster-body">
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 28px; color: var(--ink-muted);">
+                Loading class &amp; section roster...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View 2: Analytics & Trends -->
+    <div class="panel" id="t-view-analytics" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Attendance Trends &amp; Section Benchmark</h2>
+          <p class="panel-sub">Recent daily attendance rate for selected Class &amp; Section + cross-section comparison</p>
+        </div>
+      </div>
+      <div class="analytics-grid">
+        <div class="chart-card">
+          <div style="font-weight:700;font-size:0.88rem;">Selected Section · Last 10 Days</div>
+          <div style="font-size:0.75rem;color:var(--ink-muted);">Daily attendance % trend</div>
+          <div class="chart-bars" id="analytics-trend-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:10px;">All Classes &amp; Sections Average</div>
+          <div id="analytics-section-cmp"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 3: Leave & Correction Requests -->
+    <div class="panel" id="t-view-leaves" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Student Leave &amp; Correction Inbox</h2>
+          <p class="panel-sub">Approving a request automatically updates that student's SQLite attendance record</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student (USN)</th>
+              <th>Class &amp; Sec</th>
+              <th>Date / Type</th>
+              <th>Reason</th>
+              <th>Status / Action</th>
+            </tr>
+          </thead>
+          <tbody id="teacher-leaves-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: Teacher Attendance Copilot -->
+  <aside class="panel chat-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Attendance Copilot</h2>
+        <p class="panel-sub">Mark USNs, review leaves, compare sections</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="btn-clear-chat">Clear</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-suggestions" id="chat-suggestions"></div>
+
+    <form class="chat-form" id="chat-form">
+      <input
+        class="input"
+        id="chat-input"
+        type="text"
+        placeholder="e.g. Mark 1MS24CS001 present today..."
+        autocomplete="off"
+      />
+      <button class="btn btn-indigo" type="submit">Send</button>
+    </form>
+  </aside>
+</main>
+
+<!-- Modal: Add Class / Section -->
+<div class="modal-backdrop" id="modal-class">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Add Class or Section</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-class">Close</button>
+    </div>
+    <form id="form-add-class">
+      <div class="form-group">
+        <label for="new-class-name">Class Name</label>
+        <input class="input" id="new-class-name" placeholder="e.g. CSE Sem 7 (or existing CSE Sem 3)" required />
+      </div>
+      <div class="form-group">
+        <label for="new-section-name">Section Name</label>
+        <input class="input" id="new-section-name" placeholder="e.g. C" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Class &amp; Section</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Enroll Student -->
+<div class="modal-backdrop" id="modal-student">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Enroll Student by USN</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-student">Close</button>
+    </div>
+    <form id="form-add-student">
+      <div class="form-group">
+        <label for="stu-usn">Student USN</label>
+        <input class="input font-mono" id="stu-usn" placeholder="e.g. 1MS24CS007" style="text-transform:uppercase;" required />
+      </div>
+      <div class="form-group">
+        <label for="stu-name">Full Name</label>
+        <input class="input" id="stu-name" placeholder="e.g. Kabir Sharma" required />
+      </div>
+      <div class="form-group">
+        <label for="stu-email">Email (Optional)</label>
+        <input class="input" id="stu-email" type="email" placeholder="kabir@college.edu" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="stu-class">Class</label>
+          <select class="select" id="stu-class" required></select>
+        </div>
+        <div class="form-group">
+          <label for="stu-section">Section</label>
+          <select class="select" id="stu-section" required></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="stu-pw">Initial Password</label>
+        <input class="input" id="stu-pw" type="text" value="student123" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Enroll Student</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Student Detail Profile -->
+<div class="modal-backdrop" id="modal-student-detail">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3 style="margin: 0;" id="detail-stu-name">Student Profile</h3>
+        <div class="font-mono" style="font-size:0.78rem;color:var(--ink-muted);" id="detail-stu-meta"></div>
+      </div>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-student-detail">Close</button>
+    </div>
+    <div id="detail-stu-stats" class="meta-chips" style="margin-bottom:14px;"></div>
+    <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+      <table class="ledger">
+        <thead><tr><th>Date</th><th>Status</th><th>Remarks</th></tr></thead>
+        <tbody id="detail-stu-history"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Database & Storage Inspector -->
+<div class="modal-backdrop" id="modal-storage">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Where Data Is Stored</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-storage">Close</button>
+    </div>
+    <div id="storage-modal-body" style="font-size:0.86rem;">Loading storage telemetry...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ATTENDIQ_PAGE = "teacher";
+</script>
+{% endblock %}

@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}USN Login · AttendIQ Attendance System{% endblock %}
+
+{% block body %}
+<div class="auth-shell">
+  <section class="auth-hero">
+    <div class="auth-hero-inner">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:36px;">
+        <div class="brand">
+          <div class="brand-mark">AQ</div>
+          <div>
+            <div class="brand-name" style="color: #fff;">AttendIQ</div>
+            <div class="brand-sub" style="color: #94a3b8;">USN · Class &amp; Section Copilot</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-theme-toggle" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.18);">
+          Switch Theme
+        </button>
+      </div>
+
+      <span class="hero-eyebrow">Smart Campus Attendance OS</span>
+      <h1 class="hero-title">USN-verified attendance, administration &amp; AI copilot.</h1>
+      <p class="hero-desc">
+        Dedicated portals for <strong>Students</strong>, <strong>Teachers</strong>, and <strong>Administration</strong>.
+        Appoint teachers to classes and sections, manage daily roll, and query everything via chat.
+      </p>
+
+      <div class="feature-grid">
+        <div class="feature-tile">
+          <h4>Administration Portal</h4>
+          <p>Add teachers, create classes &amp; sections, enroll students, and appoint class advisors.</p>
+        </div>
+        <div class="feature-tile">
+          <h4>Teacher Command Center</h4>
+          <p>Class &amp; Section roll marking, trend charts, leave approvals, CSV export &amp; chat commands.</p>
+        </div>
+        <div class="feature-tile">
+          <h4>Student Portal</h4>
+          <p>Attendance ring, heatmap calendar, 75% what-if simulator, leave requests &amp; section rank.</p>
+        </div>
+        <div class="feature-tile">
+          <h4>USN + Password Auth</h4>
+          <p>Clean role-separated login for Student (`1MS24CS001`), Teacher (`FAC001`), and Admin (`ADM001`).</p>
+        </div>
+      </div>
+
+      <div class="storage-banner">
+        <strong>Where is data stored?</strong> All users, classes, sections, teacher appointments, attendance logs,
+        leave requests, and chat history are saved locally in SQLite at
+        <code class="font-mono" style="color:#6ee7b7;">attendance.db</code>.
+      </div>
+    </div>
+
+    <div class="auth-hero-inner" style="font-size: 0.78rem; color: #94a3b8; margin-top: 24px;">
+      Direct portal URLs: <a href="/login/student" style="color:#6ee7b7;">/login/student</a> ·
+      <a href="/login/teacher" style="color:#6ee7b7;">/login/teacher</a> ·
+      <a href="/login/admin" style="color:#6ee7b7;">/login/admin</a>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card">
+      <div class="role-switch" role="tablist" aria-label="Portal Role">
+        <button
+          type="button"
+          class="role-tab {% if default_role == 'student' %}active{% endif %}"
+          data-role="student"
+          id="tab-student"
+        >
+          Student Login
+        </button>
+        <button
+          type="button"
+          class="role-tab {% if default_role == 'teacher' %}active{% endif %}"
+          data-role="teacher"
+          id="tab-teacher"
+        >
+          Teacher Login
+        </button>
+        <button
+          type="button"
+          class="role-tab {% if default_role == 'admin' %}active{% endif %}"
+          data-role="admin"
+          id="tab-admin"
+        >
+          Administration
+        </button>
+      </div>
+
+      <div class="mode-switch" id="mode-switch-bar">
+        <button type="button" class="mode-tab active" data-mode="login" id="mode-login">Sign In with USN</button>
+        <button type="button" class="mode-tab" data-mode="register" id="mode-register">Register USN</button>
+      </div>
+
+      <div id="auth-error" class="alert-error"></div>
+
+      <form id="auth-form">
+        <input type="hidden" id="auth-role" value="{{ default_role }}" />
+        <input type="hidden" id="auth-mode" value="login" />
+
+        <div class="form-group">
+          <label for="usn" id="usn-label">Student USN</label>
+          <input
+            class="input font-mono"
+            id="usn"
+            type="text"
+            required
+            placeholder="e.g. 1MS24CS001"
+            style="text-transform: uppercase;"
+          />
+        </div>
+
+        <div id="register-fields" style="display: none;">
+          <div class="form-group">
+            <label for="full_name">Full Name</label>
+            <input class="input" id="full_name" type="text" placeholder="e.g. Kavya Nair" />
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email (Optional)</label>
+            <input class="input" id="email" type="email" placeholder="name@college.edu" />
+          </div>
+
+          <div id="teacher-extra-fields">
+            <div class="form-group">
+              <label for="subject">Subject / Department</label>
+              <input class="input" id="subject" type="text" placeholder="e.g. Computer Networks" />
+            </div>
+          </div>
+
+          <div id="student-extra-fields" style="display: none;">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="reg-class">Class</label>
+                <select class="select" id="reg-class"></select>
+              </div>
+              <div class="form-group">
+                <label for="reg-section">Section</label>
+                <select class="select" id="reg-section"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="pw-wrap">
+            <input class="input" id="password" type="password" required placeholder="••••••••" style="padding-right: 58px;" />
+            <button type="button" class="pw-toggle" id="btn-pw-toggle">Show</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" type="submit" id="auth-submit" style="width: 100%; padding: 11px;">
+          Sign In
+        </button>
+      </form>
+
+      <!-- Role-Filtered Demo Box -->
+      <div class="demo-box">
+        <div class="demo-box-title" id="demo-box-title">Quick 1-Click Demo Access</div>
+        <div class="demo-pills" id="demo-pills-container">
+          <button
+            type="button"
+            class="demo-pill"
+            data-demo-role="student"
+            data-demo-usn="1MS24CS001"
+            data-demo-pw="student123"
+          >
+            <strong class="font-mono">1MS24CS001 · Aarav Verma</strong>
+            <span>Student · Good standing</span>
+          </button>
+          <button
+            type="button"
+            class="demo-pill"
+            data-demo-role="student"
+            data-demo-usn="1MS24CS003"
+            data-demo-pw="student123"
+          >
+            <strong class="font-mono">1MS24CS003 · Rohan Gupta</strong>
+            <span>Student · &lt;75% Alert</span>
+          </button>
+          <button
+            type="button"
+            class="demo-pill"
+            data-demo-role="teacher"
+            data-demo-usn="FAC001"
+            data-demo-pw="teacher123"
+          >
+            <strong class="font-mono">FAC001 · Prof. Ananya</strong>
+            <span>Teacher · CSE &amp; ECE</span>
+          </button>
+          <button
+            type="button"
+            class="demo-pill"
+            data-demo-role="teacher"
+            data-demo-usn="FAC002"
+            data-demo-pw="teacher123"
+          >
+            <strong class="font-mono">FAC002 · Mr. Vikram</strong>
+            <span>Teacher · CSE Sem 5</span>
+          </button>
+          <button
+            type="button"
+            class="demo-pill"
+            data-demo-role="admin"
+            data-demo-usn="ADM001"
+            data-demo-pw="admin123"
+            style="grid-column: 1 / -1;"
+          >
+            <strong class="font-mono">ADM001 · Dr. Rajeshwari Rao</strong>
+            <span>Administration · Appoint Teachers, Classes, Sections &amp; Students</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ATTENDIQ_PAGE = "login";
+</script>
+{% endblock %}

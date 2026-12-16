@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block title %}Administration · AttendIQ{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">AQ</div>
+    <div>
+      <div class="brand-name">AttendIQ</div>
+      <div class="brand-sub">Administration Control Center</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <button type="button" class="btn btn-sm" id="btn-theme-toggle">Theme</button>
+    <button type="button" class="btn btn-sm" id="btn-open-storage-modal">DB Storage</button>
+    <button type="button" class="btn btn-sm" id="btn-admin-open-teacher">+ Add Teacher</button>
+    <button type="button" class="btn btn-sm" id="btn-admin-open-class">+ Class / Section</button>
+    <button type="button" class="btn btn-sm" id="btn-admin-open-subject">+ Add Subject</button>
+    <button type="button" class="btn btn-sm" id="btn-admin-open-student">+ Enroll Student</button>
+    <button type="button" class="btn btn-sm" id="btn-open-profile-modal">Profile</button>
+    <button type="button" class="user-pill" id="btn-user-pill-profile" style="cursor:pointer;" title="View Profile Details">
+      <span class="role-tag font-mono">{{ user.usn }}</span>
+      <strong>{{ user.full_name }}</strong>
+    </button>
+    <a class="btn btn-sm" href="{{ url_for('logout_page') }}">Sign Out</a>
+  </div>
+</header>
+
+<main class="workspace">
+  <section>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Classes</div>
+        <div class="kpi-value" id="adm-kpi-classes">—</div>
+        <div class="kpi-note">Active programs / semesters</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sections</div>
+        <div class="kpi-value" style="color: var(--indigo);" id="adm-kpi-sections">—</div>
+        <div class="kpi-note">With appointed advisors</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Teachers</div>
+        <div class="kpi-value" style="color: var(--present);" id="adm-kpi-teachers">—</div>
+        <div class="kpi-note">Registered faculty</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Students</div>
+        <div class="kpi-value" style="color: var(--late);" id="adm-kpi-students">—</div>
+        <div class="kpi-note">Enrolled USNs</div>
+      </div>
+    </div>
+
+    <div class="view-tabs" role="tablist">
+      <button type="button" class="view-tab active" data-a-view="sections">Classes &amp; Sections</button>
+      <button type="button" class="view-tab" data-a-view="subjects">Subjects &amp; Faculty</button>
+      <button type="button" class="view-tab" data-a-view="teachers">Teachers</button>
+      <button type="button" class="view-tab" data-a-view="students">Students</button>
+    </div>
+
+    <!-- View 1: Classes, Sections & Teacher Appointment -->
+    <div class="panel" id="a-view-sections">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Appoint Teachers to Classes &amp; Sections</h2>
+          <p class="panel-sub">Assign or change the Class Advisor for any Class &amp; Section</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-class-2">+ New Class / Section</button>
+      </div>
+
+      <form id="form-quick-appoint" class="controls-bar">
+        <div class="control-field" style="flex:1;min-width:180px;">
+          <label for="appoint-section">Target Class &amp; Section</label>
+          <select class="select" id="appoint-section" required></select>
+        </div>
+        <div class="control-field" style="flex:1;min-width:200px;">
+          <label for="appoint-subject">Subject for Class &amp; Section</label>
+          <select class="select" id="appoint-subject"></select>
+        </div>
+        <div class="control-field" style="flex:1;min-width:190px;">
+          <label for="appoint-teacher">Teacher to Appoint</label>
+          <select class="select" id="appoint-teacher" required></select>
+        </div>
+        <div class="control-field" style="min-width:auto;display:flex;flex-direction:column;gap:6px;">
+          <label style="display:flex;align-items:center;gap:6px;text-transform:none;font-size:0.76rem;cursor:pointer;margin:0;">
+            <input type="checkbox" id="appoint-advisor-check" /> Set as Class Advisor
+          </label>
+          <button type="submit" class="btn btn-primary">Appoint Teacher</button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Section</th>
+              <th>Students</th>
+              <th>Appointed Advisor &amp; Subjects</th>
+              <th>Quick Appoint (Subject + Teacher)</th>
+            </tr>
+          </thead>
+          <tbody id="admin-sections-body">
+            <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--ink-muted);">Loading classes &amp; sections...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View 1b: Subjects & Faculty Appointments -->
+    <div class="panel" id="a-view-subjects" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Subjects &amp; Teacher Appointments</h2>
+          <p class="panel-sub">Create subjects per class/section and appoint faculty to teach them</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-subject-2">+ Add Subject</button>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Subject Name</th>
+              <th>Class &amp; Section</th>
+              <th>Appointed Teacher</th>
+              <th>Assign Teacher</th>
+            </tr>
+          </thead>
+          <tbody id="admin-subjects-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View 2: Teachers Directory -->
+    <div class="panel" id="a-view-teachers" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Faculty &amp; Teachers Directory</h2>
+          <p class="panel-sub">Add teachers and view their appointed classes &amp; sections</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-teacher-2">+ Add Teacher</button>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>Faculty USN</th>
+              <th>Name</th>
+              <th>Subject / Dept</th>
+              <th>Email</th>
+              <th>Appointed Sections</th>
+            </tr>
+          </thead>
+          <tbody id="admin-teachers-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View 3: Students Directory -->
+    <div class="panel" id="a-view-students" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Enrolled Students Directory</h2>
+          <p class="panel-sub">All student USNs organized by Class &amp; Section</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input class="input" type="search" id="admin-student-search" placeholder="Filter USN, name, class..." style="width:220px;" />
+          <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-student-2">+ Enroll Student</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>USN</th>
+              <th>Student Name</th>
+              <th>Class &amp; Section</th>
+              <th>Attendance %</th>
+            </tr>
+          </thead>
+          <tbody id="admin-students-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: Administration Copilot -->
+  <aside class="panel chat-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Admin Copilot</h2>
+        <p class="panel-sub">Appoint faculty, list teachers, or audit sections</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="btn-clear-chat">Clear</button>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-suggestions" id="chat-suggestions"></div>
+    <form class="chat-form" id="chat-form">
+      <input
+        class="input"
+        id="chat-input"
+        type="text"
+        placeholder="e.g. Appoint FAC002 to CSE Sem 3 Section A..."
+        autocomplete="off"
+      />
+      <button class="btn btn-indigo" type="submit">Send</button>
+    </form>
+  </aside>
+</main>
+
+<!-- Modal: Add Teacher -->
+<div class="modal-backdrop" id="modal-admin-teacher">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Add New Teacher</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-admin-teacher">Close</button>
+    </div>
+    <form id="form-admin-teacher">
+      <div class="form-group">
+        <label for="adm-t-usn">Faculty USN / ID</label>
+        <input class="input font-mono" id="adm-t-usn" placeholder="e.g. FAC003" style="text-transform:uppercase;" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-t-name">Full Name</label>
+        <input class="input" id="adm-t-name" placeholder="e.g. Dr. Suresh Iyer" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-t-subject">Subject / Department</label>
+        <input class="input" id="adm-t-subject" placeholder="e.g. Database Management Systems" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-t-email">Email (Optional)</label>
+        <input class="input" id="adm-t-email" type="email" placeholder="suresh@college.edu" />
+      </div>
+      <div class="form-group">
+        <label for="adm-t-pw">Initial Password</label>
+        <input class="input" id="adm-t-pw" type="text" value="teacher123" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Teacher Account</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add Class & Section -->
+<div class="modal-backdrop" id="modal-admin-class">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Create Class &amp; Section</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-admin-class">Close</button>
+    </div>
+    <form id="form-admin-class">
+      <div class="form-group">
+        <label for="adm-c-name">Class Name</label>
+        <input class="input" id="adm-c-name" placeholder="e.g. CSE Sem 7 (or existing CSE Sem 3)" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-c-sec">Section Name</label>
+        <input class="input" id="adm-c-sec" placeholder="e.g. C" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-c-teacher">Appoint Teacher (Optional)</label>
+        <select class="select" id="adm-c-teacher"></select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Save Class &amp; Section</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add Subject -->
+<div class="modal-backdrop" id="modal-admin-subject">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Add Subject</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-admin-subject">Close</button>
+    </div>
+    <form id="form-admin-subject">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="adm-sub-code">Subject Code</label>
+          <input class="input font-mono" id="adm-sub-code" placeholder="e.g. CS304" style="text-transform:uppercase;" required />
+        </div>
+        <div class="form-group">
+          <label for="adm-sub-class">Class</label>
+          <select class="select" id="adm-sub-class" required></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="adm-sub-name">Subject Name</label>
+        <input class="input" id="adm-sub-name" placeholder="e.g. Computer Networks" required />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="adm-sub-sec">Section Scope</label>
+          <select class="select" id="adm-sub-sec"></select>
+        </div>
+        <div class="form-group">
+          <label for="adm-sub-teacher">Appoint Teacher</label>
+          <select class="select" id="adm-sub-teacher"></select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Subject</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Enroll Student -->
+<div class="modal-backdrop" id="modal-admin-student">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Enroll Student by USN</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-admin-student">Close</button>
+    </div>
+    <form id="form-admin-student">
+      <div class="form-group">
+        <label for="adm-s-usn">Student USN</label>
+        <input class="input font-mono" id="adm-s-usn" placeholder="e.g. 1MS24CS008" style="text-transform:uppercase;" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-s-name">Full Name</label>
+        <input class="input" id="adm-s-name" placeholder="e.g. Kavya Nair" required />
+      </div>
+      <div class="form-group">
+        <label for="adm-s-email">Email (Optional)</label>
+        <input class="input" id="adm-s-email" type="email" placeholder="kavya@college.edu" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="adm-s-class">Class</label>
+          <select class="select" id="adm-s-class" required></select>
+        </div>
+        <div class="form-group">
+          <label for="adm-s-section">Section</label>
+          <select class="select" id="adm-s-section" required></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="adm-s-pw">Initial Password</label>
+        <input class="input" id="adm-s-pw" type="text" value="student123" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Enroll Student</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Database & Storage Inspector -->
+<div class="modal-backdrop" id="modal-storage">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Where Data Is Stored</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-storage">Close</button>
+    </div>
+    <div id="storage-modal-body" style="font-size:0.86rem;">Loading storage telemetry...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ATTENDIQ_PAGE = "admin";
+</script>
+{% endblock %}

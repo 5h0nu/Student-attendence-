@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Student Section · AttendIQ{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">AQ</div>
+    <div>
+      <div class="brand-name">AttendIQ</div>
+      <div class="brand-sub">Student Attendance Portal</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <button type="button" class="btn btn-sm" id="btn-theme-toggle">Theme</button>
+    <button type="button" class="btn btn-sm" id="btn-open-storage-modal">DB Storage</button>
+    <button type="button" class="btn btn-sm" id="btn-open-profile-modal">Profile</button>
+    <button type="button" class="user-pill" id="btn-user-pill-profile" style="cursor:pointer;" title="View Profile Details">
+      <span class="role-tag font-mono">{{ user.usn }}</span>
+      <strong>{{ user.full_name }}</strong>
+    </button>
+    <a class="btn btn-sm" href="{{ url_for('logout_page') }}">Sign Out</a>
+  </div>
+</header>
+
+<main class="workspace">
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <div class="panel student-hero">
+      <div class="gauge-box">
+        <svg width="128" height="128" viewBox="0 0 128 128">
+          <circle cx="64" cy="64" r="54" fill="none" stroke="var(--bg-subtle)" stroke-width="11" />
+          <circle
+            id="student-gauge-arc"
+            cx="64"
+            cy="64"
+            r="54"
+            fill="none"
+            stroke="var(--present)"
+            stroke-width="11"
+            stroke-linecap="round"
+            stroke-dasharray="339.3"
+            stroke-dashoffset="339.3"
+            transform="rotate(-90 64 64)"
+          />
+        </svg>
+        <div class="gauge-label">
+          <strong id="stu-pct">—%</strong>
+          <span>Attendance</span>
+        </div>
+      </div>
+
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h2 class="font-serif" style="margin: 0; font-size: 1.75rem; font-weight: 700;" id="stu-name-heading">
+            {{ user.full_name }}
+          </h2>
+          <span class="badge badge-present" id="stu-eligibility-badge">Checking...</span>
+        </div>
+        <p class="panel-sub" id="stu-planner-text" style="margin-top: 6px; font-size: 0.88rem;">
+          Loading your class &amp; section summary...
+        </p>
+        <div class="meta-chips" id="stu-meta-chips"></div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" style="margin-bottom:0;">
+      <div class="kpi-card">
+        <div class="kpi-label">Present</div>
+        <div class="kpi-value" style="color: var(--present);" id="stu-kpi-present">—</div>
+        <div class="kpi-note">On-time days</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Absent</div>
+        <div class="kpi-value" style="color: var(--absent);" id="stu-kpi-absent">—</div>
+        <div class="kpi-note">Missed days</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Late / Excused</div>
+        <div class="kpi-value" style="color: var(--late);" id="stu-kpi-le">—</div>
+        <div class="kpi-note">Counted as attended</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Current Streak</div>
+        <div class="kpi-value" style="color: var(--accent);" id="stu-kpi-streak">—</div>
+        <div class="kpi-note">Consecutive days</div>
+      </div>
+    </div>
+
+    <!-- Subject-Wise Breakdown -->
+    <div class="panel" style="padding:18px 20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h2 class="panel-title">Subject-Wise Attendance</h2>
+          <p class="panel-sub">Your attendance percentage across each enrolled subject</p>
+        </div>
+      </div>
+      <div id="student-subjects-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+    </div>
+
+    <!-- Interactive What-If Simulator -->
+    <div class="panel sim-box">
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;">75% What-If Simulator</div>
+        <div style="font-size:0.8rem;color:var(--ink-muted);" id="sim-result-text">
+          Slide to forecast your attendance if you attend or miss upcoming days.
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <select class="select" id="sim-action" style="width:auto;">
+          <option value="attend">Attend next</option>
+          <option value="miss">Miss next</option>
+        </select>
+        <input type="range" id="sim-days" min="1" max="15" value="3" />
+        <span class="font-mono" style="font-weight:700;min-width:60px;" id="sim-days-label">3 days</span>
+      </div>
+    </div>
+
+    <div class="view-tabs" style="margin-bottom:0;">
+      <button type="button" class="view-tab active" data-s-view="heatmap">Heatmap &amp; Log</button>
+      <button type="button" class="view-tab" data-s-view="leaves">Leave / Correction Requests</button>
+    </div>
+
+    <!-- View 1: Heatmap + Daily Log -->
+    <div class="panel" id="s-view-heatmap">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Attendance Heatmap &amp; Daily Log</h2>
+          <p class="panel-sub">Color-coded daily status tiles and teacher remarks</p>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items:center;">
+          <select class="select" id="student-subject-filter" style="width:auto;padding:6px 10px;font-size:0.8rem;">
+            <option value="all">All Subjects</option>
+          </select>
+          <button type="button" class="sec-pill active" data-stu-filter="all">All</button>
+          <button type="button" class="sec-pill" data-stu-filter="present">Present</button>
+          <button type="button" class="sec-pill" data-stu-filter="absent">Absent</button>
+          <button type="button" class="sec-pill" data-stu-filter="late">Late</button>
+          <button type="button" class="sec-pill" data-stu-filter="excused">Excused</button>
+        </div>
+      </div>
+
+      <div class="heatmap-grid" id="student-heatmap"></div>
+
+      <div class="table-wrap" style="border-top: 1px solid var(--border);">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Subject</th>
+              <th>Status</th>
+              <th>Teacher Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="student-history-body">
+            <tr>
+              <td colspan="4" style="text-align: center; padding: 26px; color: var(--ink-muted);">
+                Loading attendance log...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View 2: Leave / Correction Requests -->
+    <div class="panel" id="s-view-leaves" style="display:none;">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Apply for Leave or Attendance Correction</h2>
+          <p class="panel-sub">Requests are sent directly to your faculty inbox</p>
+        </div>
+      </div>
+      <form id="form-student-leave" style="padding:18px 20px;border-bottom:1px solid var(--border);">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="leave-date">Date</label>
+            <input class="input font-mono" id="leave-date" type="date" value="{{ today }}" required />
+          </div>
+          <div class="form-group">
+            <label for="leave-type">Request Type</label>
+            <select class="select" id="leave-type">
+              <option value="leave">Medical / Event Leave (Excused)</option>
+              <option value="correction">Attendance Correction (Present)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="leave-reason">Reason</label>
+          <input class="input" id="leave-reason" placeholder="e.g. Fever / Inter-college symposium..." required />
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Request</button>
+      </form>
+      <div class="table-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Reason</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="student-leaves-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: Student Attendance Copilot -->
+  <aside class="panel chat-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Student Copilot</h2>
+        <p class="panel-sub">Check %, 75% buffer, what-if, or apply leave</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="btn-clear-chat">Clear</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-suggestions" id="chat-suggestions"></div>
+
+    <form class="chat-form" id="chat-form">
+      <input
+        class="input"
+        id="chat-input"
+        type="text"
+        placeholder="e.g. What if I miss 3 classes?"
+        autocomplete="off"
+      />
+      <button class="btn btn-indigo" type="submit">Send</button>
+    </form>
+  </aside>
+</main>
+
+<!-- Modal: Database & Storage Inspector -->
+<div class="modal-backdrop" id="modal-storage">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin: 0;">Where Data Is Stored</h3>
+      <button type="button" class="btn btn-sm" data-close-modal="modal-storage">Close</button>
+    </div>
+    <div id="storage-modal-body" style="font-size:0.86rem;">Loading storage telemetry...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ATTENDIQ_PAGE = "student";
+</script>
+{% endblock %}
