@@ -21,7 +21,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from chatbot import _compute_student_stats, handle_chat_message
-from db import DB_PATH, get_db, init_db, seed_db
+from db import DB_PATH, get_db, init_db, is_postgres, seed_db
 
 
 def create_app(db_path: str | None = None) -> Flask:
@@ -194,8 +194,13 @@ def create_app(db_path: str | None = None) -> Flask:
     @login_required()
     def api_storage_info():
         conn = get_conn()
+        pg = is_postgres(app.config["DB_PATH"])
         db_file = os.path.abspath(app.config["DB_PATH"])
-        size_kb = round(os.path.getsize(db_file) / 1024, 2) if os.path.exists(db_file) else 0
+        size_kb: str | float = (
+            "Managed Cloud"
+            if pg
+            else (round(os.path.getsize(db_file) / 1024, 2) if os.path.exists(db_file) else 0)
+        )
         tables = [
             "users",
             "classes",
@@ -211,8 +216,8 @@ def create_app(db_path: str | None = None) -> Flask:
             counts[t] = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         return jsonify(
             {
-                "engine": "SQLite 3 (Local Persistent File)",
-                "db_path": db_file,
+                "engine": "PostgreSQL (Cloud / Vercel DATABASE_URL)" if pg else "SQLite 3 (Local File)",
+                "db_path": "Managed PostgreSQL via DATABASE_URL" if pg else db_file,
                 "size_kb": size_kb,
                 "tables": counts,
             }
@@ -1364,8 +1369,9 @@ def create_app(db_path: str | None = None) -> Flask:
         if t_row:
             conn.execute(
                 """
-                INSERT OR IGNORE INTO teacher_assignments (teacher_id, class_id, section_id, subject)
+                INSERT INTO teacher_assignments (teacher_id, class_id, section_id, subject)
                 VALUES (?, ?, ?, ?)
+                ON CONFLICT(teacher_id, class_id, section_id) DO NOTHING
                 """,
                 (t_row["id"], class_id, sec_id, t_row["subject"] or "Class Advisor"),
             )

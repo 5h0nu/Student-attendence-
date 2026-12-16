@@ -1,20 +1,11 @@
 # AttendIQ — USN Attendance System & AI Copilot
 
-A modern **Student Attendance Management System** with **USN + Password** login, **Teacher** and **Student** portals, **Class & Section** organization, leave/correction workflows, analytics charts, persistent **SQLite** database storage, and a role-aware **Attendance Copilot Chatbot**.
+A modern **Student Attendance Management System** with **USN + Password** login, **Administration**, **Teacher**, and **Student** portals, **Class, Section & Subject** organization, leave/correction workflows, profile management, and a **Gemini-powered Attendance Copilot**.
 
-## Where All Data Is Stored
+## Dual-Database Support (Local SQLite + Vercel Cloud PostgreSQL)
 
-All records are stored locally in a single relational SQLite database file:
-- **File path**: `c:\Users\ADMIN\Desktop\sadik\attendance.db`
-- **Tables**:
-  - `users` — Teachers (`FAC001`, ...) and Students (`1MS24CS001`, ...) with PBKDF2-hashed passwords
-  - `classes` & `sections` — Class and Section structure with assigned class advisors
-  - `teacher_assignments` — Faculty-to-section mappings
-  - `attendance` — Daily attendance status (`present`, `absent`, `late`, `excused`) and remarks
-  - `leave_requests` — Student leave/correction requests and faculty approval state
-  - `chat_messages` — Persistent Teacher & Student chatbot conversation history
-
-You can also inspect live database file path, size, and row counts anytime by clicking **DB Storage** in the top navigation bar.
+- **Local Development**: Automatically uses SQLite at `attendance.db` with zero setup.
+- **Vercel Deployment**: Automatically switches to **PostgreSQL** (`psycopg2-binary`) when `DATABASE_URL` (or `POSTGRES_URL`) is configured (e.g., **Neon Postgres** from the Vercel Storage / Marketplace tab).
 
 ## Demo Login Credentials (USN + Password)
 
@@ -26,13 +17,26 @@ You can also inspect live database file path, size, and row counts anytime by cl
 | Student | `1MS24CS001` | Aarav Verma (Good standing) | `student123` |
 | Student | `1MS24CS003` | Rohan Gupta (`<75%` Alert) | `student123` |
 
-## Run Locally & Tests
+## Run Locally
 
 ```powershell
+pip install -r requirements.txt
 python app.py
 ```
 
-Run tests:
+Open `http://127.0.0.1:5000`.
+
+## Deploy to Vercel (Frontend + Backend + Postgres DB)
+
+1. Import this GitHub repository into **Vercel**.
+2. In your Vercel project, go to **Storage / Marketplace** and connect **Neon Postgres** (or **Supabase Postgres**), which sets `DATABASE_URL` automatically.
+3. Under **Project Settings -> Environment Variables**, add:
+   - `FLASK_SECRET_KEY` = `<random-long-secret>`
+   - `GEMINI_API_KEY` = `<your-gemini-api-key>`
+   - `GEMINI_MODEL` = `gemini-3.5-flash-lite`
+4. Deploy! `vercel.json` routes traffic to `api/index.py`, and `db.py` auto-creates and seeds the PostgreSQL tables on first boot.
+
+## Running Tests
 
 ```powershell
 python -m unittest discover -s tests -v

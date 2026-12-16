@@ -6,6 +6,8 @@ import sqlite3
 from datetime import date, timedelta
 from typing import Any
 
+from db import is_postgres
+
 try:
     from google import genai
     from google.genai import types as genai_types
@@ -471,6 +473,7 @@ def _ask_gemini_or_fallback(
 
 
 def _storage_response(conn: sqlite3.Connection, role: str) -> dict[str, Any]:
+    pg = is_postgres()
     att_count = conn.execute("SELECT COUNT(*) FROM attendance").fetchone()[0]
     usr_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     cls_count = conn.execute("SELECT COUNT(*) FROM classes").fetchone()[0]
@@ -480,19 +483,24 @@ def _storage_response(conn: sqlite3.Connection, role: str) -> dict[str, Any]:
         if role == "admin"
         else (_teacher_suggestions() if role == "teacher" else _student_suggestions())
     )
+    loc_desc = (
+        "Managed PostgreSQL (`DATABASE_URL`)"
+        if pg
+        else "the SQLite database file `attendance.db`"
+    )
     return {
         "reply": (
-            "All portal data (USN accounts, classes, sections, appointments, attendance logs, leave requests, and chat history) "
-            "is stored locally in the SQLite database file `attendance.db`."
+            "All portal data (USN accounts, classes, sections, subjects, appointments, attendance logs, "
+            f"leave requests, and chat history) is stored in {loc_desc}."
         ),
         "cards": [
             {
-                "title": "Database Storage (attendance.db)",
+                "title": "Database Storage",
                 "metrics": [
                     {"label": "Users", "value": str(usr_count)},
                     {"label": "Classes / Sections", "value": f"{cls_count} / {sec_count}"},
                     {"label": "Attendance Rows", "value": str(att_count)},
-                    {"label": "Engine", "value": "SQLite 3"},
+                    {"label": "Engine", "value": "PostgreSQL" if pg else "SQLite 3"},
                 ],
             }
         ],
@@ -662,24 +670,22 @@ def _handle_admin_chat(
     if any(w in lower for w in ("teacher", "teachers", "faculty")) and any(
         w in lower for w in ("list", "all", "show", "how many", "count")
     ):
-        rows = conn.execute(
-            """
-            SELECT u.usn, u.full_name, u.subject,
-                   GROUP_CONCAT(c.name || ' ' || s.name, ', ') AS assigned_sections
-            FROM users u
-            LEFT JOIN sections s ON s.teacher_id = u.id
-            LEFT JOIN classes c ON c.id = s.class_id
-            WHERE u.role = 'teacher'
-            GROUP BY u.id
-            ORDER BY u.usn
-            """
+        t_rows = conn.execute(
+            "SELECT id, usn, full_name, subject FROM users WHERE role = 'teacher' ORDER BY usn"
         ).fetchall()
+        sec_rows = conn.execute(
+            "SELECT s.teacher_id, c.name AS class_name, s.name AS section_name FROM sections s JOIN classes c ON c.id = s.class_id ORDER BY c.id, s.name"
+        ).fetchall()
+        sec_map: dict[int, list[str]] = {}
+        for sr in sec_rows:
+            if sr["teacher_id"]:
+                sec_map.setdefault(sr["teacher_id"], []).append(f"{sr['class_name']} {sr['section_name']}")
         items = [
-            f"{r['usn']} · {r['full_name']} ({r['subject'] or 'Faculty'}) — Advisor: {r['assigned_sections'] or 'None'}"
-            for r in rows
+            f"{r['usn']} · {r['full_name']} ({r['subject'] or 'Faculty'}) — Advisor: {', '.join(sec_map.get(r['id'], [])) or 'None'}"
+            for r in t_rows
         ]
         return {
-            "reply": f"Registered faculty ({len(rows)}):\n" + "\n".join(f"- {it}" for it in items),
+            "reply": f"Registered faculty ({len(t_rows)}):\n" + "\n".join(f"- {it}" for it in items),
             "cards": [{"title": "Faculty Directory", "items": items}],
             "suggestions": _admin_suggestions(),
             "refresh_attendance": False,
