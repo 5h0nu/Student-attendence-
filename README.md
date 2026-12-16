@@ -34,7 +34,7 @@ Open `http://127.0.0.1:5000`.
    - `FLASK_SECRET_KEY` = `<random-long-secret>`
    - `GEMINI_API_KEY` = `<your-gemini-api-key>`
    - `GEMINI_MODEL` = `gemini-3.5-flash-lite`
-4. Deploy! `vercel.json` routes traffic to `api/index.py`, and `db.py` auto-creates and seeds the PostgreSQL tables on first boot.
+4. Deploy! `vercel.json` routes all traffic directly to `app.py` via `@vercel/python`, and `db.py` auto-creates and seeds the PostgreSQL tables on first boot.
 
 ## Running Tests
 

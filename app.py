@@ -25,8 +25,13 @@ from db import DB_PATH, get_db, init_db, is_postgres, seed_db
 
 
 def create_app(db_path: str | None = None) -> Flask:
-    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-    app = Flask(__name__)
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    load_dotenv(os.path.join(base_dir, ".env"))
+    app = Flask(
+        __name__,
+        template_folder=os.path.join(base_dir, "templates"),
+        static_folder=os.path.join(base_dir, "static"),
+    )
     app.config["SECRET_KEY"] = os.environ.get(
         "FLASK_SECRET_KEY", "attendiq-dev-secret-key-2026"
     )
